@@ -1,0 +1,57 @@
+class FPSOverlayService : Service() {
+    private lateinit var windowManager: WindowManager
+    private lateinit var fpsTextView: TextView
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+
+        fpsTextView = TextView(this).apply {
+            text = "FPS: ..."
+            setTextColor(Color.GREEN)
+            setBackgroundColor(Color.argb(120, 0, 0, 0))
+            textSize = 14f
+            setPadding(10, 5, 10, 5)
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else
+                WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        )
+        params.gravity = Gravity.TOP or Gravity.START
+        params.x = 50
+        params.y = 100
+
+        windowManager.addView(fpsTextView, params)
+
+        startFPSCounter()
+    }
+
+    private fun startFPSCounter() {
+        var lastFrameTime = 0L
+        val frameCallback = object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                if (lastFrameTime > 0) {
+                    val fps = 1_000_000_000.0 / (frameTimeNanos - lastFrameTime)
+                    fpsTextView.text = "FPS: %.1f".format(fps)
+                }
+                lastFrameTime = frameTimeNanos
+                Choreographer.getInstance().postFrameCallback(this)
+            }
+        }
+        Choreographer.getInstance().postFrameCallback(frameCallback)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        windowManager.removeView(fpsTextView)
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
